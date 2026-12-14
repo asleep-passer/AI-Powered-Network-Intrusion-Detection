@@ -38,7 +38,6 @@ def read_demo_file(path):
             if len(set(header)) != len(header):
                 raise DemoInputError("The demo CSV has duplicate column names.")
             # Verify that the CSV columns exactly match the features required by the model
-            # (neither missing nor extra columns are allowed).
             required = set(FEATURES)
             missing = required.difference(header)
             if missing:
@@ -61,7 +60,6 @@ def read_demo_file(path):
     if not rows:
         raise DemoInputError("The demo CSV has no records.")
     # Select columns in the feature order defined by FEATURES and coerce them to numeric values
-    # (values that cannot be converted are set to NaN).
     frame = pd.DataFrame(rows, columns=header).loc[:, list(FEATURES)]
     numeric = frame.apply(pd.to_numeric, errors="coerce")
     bad_values = invalid_cells(numeric)
