@@ -1,0 +1,9 @@
+Feature combinations | Rows with identical inputs and both labels
+445,909 source rows  |  281 invalid  |  445,628 valid
+
+Inputs   Added to the 12 flow features                      Conflicting rows
+12       None                                                         36,878
+13       Destination Port                                                896
+13       Init_Win_bytes_forward                                          414
+14       Destination Port + Init_Win_bytes_forward                         0
+15       Fwd Header Length + both Init_Win_bytes fields                    0

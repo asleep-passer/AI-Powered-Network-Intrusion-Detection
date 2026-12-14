@@ -1,0 +1,14 @@
+demo.csv    Record 2    Tree 32
+Node 0   Fwd Packet Length Max
+  640 > 639.5   right to 46
+Node 46   Destination Port
+  22 <= 51   left to 47
+Leaf 47   P(normal)=0.00   P(attack)=1.00
+
+demo.csv    Record 2    Random forest
+Trees: 100    Inputs: 14    max_features: 3
+Favour attack: 100    Normal: 0    Ties: 0
+                   Normal    Attack
+Mean across trees  0.000000  1.000000
+predict_proba      0.000000  1.000000
+predict            1 (attack)

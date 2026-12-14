@@ -1,0 +1,12 @@
+test_invalid_value_is_rejected (test_ids.DashboardTests.test_invalid_value_is_rejected) ... ok
+test_known_counts_and_alert_records (test_ids.DashboardTests.test_known_counts_and_alert_records) ... ok
+test_missing_column_is_rejected (test_ids.DashboardTests.test_missing_column_is_rejected) ... ok
+test_missing_new_features_and_label_leakage (test_ids.DashboardTests.test_missing_new_features_and_label_leakage) ... ok
+test_port_and_window_boundaries (test_ids.DashboardTests.test_port_and_window_boundaries) ... ok
+test_trained_model_returns_binary_predictions (test_ids.DashboardTests.test_trained_model_returns_binary_predictions) ... ok
+test_valid_file_has_one_prediction_per_record (test_ids.DashboardTests.test_valid_file_has_one_prediction_per_record) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.973s
+
+OK

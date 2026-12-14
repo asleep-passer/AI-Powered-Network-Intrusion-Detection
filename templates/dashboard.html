@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Intrusion Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <span class="app-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <div>
+        <h1>Network Intrusion Detection</h1>
+        <p class="source">Demo file <code>{{ source }}</code>{% if feature_count %} · Random forest · {{ feature_count }} features{% endif %}</p>
+      </div>
+    </header>
+    {% if error %}
+      <section class="error group" role="alert">
+        <span class="status-icon warning-icon" aria-hidden="true"></span>
+        <div>
+          <h2>Could not process the demo file</h2>
+          <p>{{ error }}</p>
+        </div>
+      </section>
+    {% else %}
+      <dl class="counts" aria-label="Prediction summary">
+        <div class="metric total">
+          <dt><span class="status-icon records-icon" aria-hidden="true"></span>Total records</dt>
+          <dd id="total-count">{{ total }}</dd>
+        </div>
+        <div class="metric normal">
+          <dt><span class="status-icon check-icon" aria-hidden="true"></span>Predicted normal</dt>
+          <dd id="normal-count">{{ normal }}</dd>
+        </div>
+        <div class="metric attack">
+          <dt><span class="status-icon warning-icon" aria-hidden="true"></span>Predicted attack</dt>
+          <dd id="attack-count">{{ attack }}</dd>
+        </div>
+      </dl>
+      <section class="alerts group" aria-labelledby="alerts-title">
+        <header class="table-heading">
+          <h2 id="alerts-title">Predicted attack records</h2>
+          {% if attack > alerts|length %}
+            <p class="note">Showing {{ alerts|length }} of {{ attack }} alerts.</p>
+          {% endif %}
+        </header>
+        {% if alerts %}
+          <table aria-labelledby="alerts-title">
+            <thead><tr><th scope="col">Record number</th><th scope="col">Prediction</th></tr></thead>
+            <tbody>
+              {% for row in alerts %}
+                <tr data-alert-record="{{ row }}"><td>{{ row }}</td><td><span class="prediction">Attack (1)</span></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="empty-state">No records were flagged in this file.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>

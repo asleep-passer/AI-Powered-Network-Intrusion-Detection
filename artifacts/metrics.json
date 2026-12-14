@@ -1,0 +1,45 @@
+{
+  "feature_count": 14,
+  "positive_class": 1,
+  "confusion_matrix_order": "rows actual [0, 1]; columns predicted [0, 1]",
+  "precision_null_means": "No positive predictions",
+  "test_rows": 3000,
+  "models": {
+    "majority_baseline": {
+      "scores": {
+        "accuracy": 0.981,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "confusion_matrix": [
+        [
+          2943,
+          0
+        ],
+        [
+          57,
+          0
+        ]
+      ]
+    },
+    "random_forest": {
+      "scores": {
+        "accuracy": 0.9993333333333333,
+        "precision": 1.0,
+        "recall": 0.9649122807017544,
+        "f1": 0.9821428571428571
+      },
+      "confusion_matrix": [
+        [
+          2943,
+          0
+        ],
+        [
+          2,
+          55
+        ]
+      ]
+    }
+  }
+}

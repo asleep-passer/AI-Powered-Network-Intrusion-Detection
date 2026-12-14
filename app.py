@@ -1,0 +1,99 @@
+"""Run a read-only local dashboard against one configured small CSV."""
+
+import argparse
+import csv
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from flask import Flask, render_template
+
+from schema import FEATURES, invalid_cells
+
+PROJECT = Path(__file__).resolve().parent
+DEMO_ROW_LIMIT = 100
+ALERT_DISPLAY_LIMIT = 20
+
+
+class DemoInputError(ValueError):
+    """A local demo file could not be used."""
+
+
+def read_demo_file(path):
+    rows = []
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.reader(stream, strict=True)
+            header = [name.strip() for name in next(reader, [])]
+            if not header:
+                raise DemoInputError("The demo CSV is empty.")
+            if len(set(header)) != len(header):
+                raise DemoInputError("The demo CSV has duplicate column names.")
+            required = set(FEATURES)
+            missing = required.difference(header)
+            if missing:
+                raise DemoInputError("Missing columns: " + ", ".join(sorted(missing)))
+            extra = set(header).difference(required)
+            if extra:
+                raise DemoInputError("Unexpected columns: " + ", ".join(sorted(extra)))
+
+            for record_number, row in enumerate(reader, start=1):
+                if record_number > DEMO_ROW_LIMIT:
+                    raise DemoInputError(f"Use a demo file with at most {DEMO_ROW_LIMIT} records.")
+                if len(row) != len(header):
+                    raise DemoInputError(f"Record {record_number} has the wrong number of values.")
+                rows.append(row)
+    except (OSError, UnicodeError, csv.Error) as error:
+        raise DemoInputError("The demo file could not be read as UTF-8 CSV.") from error
+
+    if not rows:
+        raise DemoInputError("The demo CSV has no records.")
+    frame = pd.DataFrame(rows, columns=header).loc[:, list(FEATURES)]
+    numeric = frame.apply(pd.to_numeric, errors="coerce")
+    bad_values = invalid_cells(numeric)
+    if bad_values.any():
+        row, column = np.argwhere(bad_values)[0]
+        raise DemoInputError(f"Invalid value in record {row + 1}, column {FEATURES[column]}.")
+    return numeric
+
+
+def create_app(demo_path, model):
+    app = Flask(__name__)
+
+    @app.get("/")
+    def dashboard():
+        try:
+            features = read_demo_file(demo_path)
+        except DemoInputError as error:
+            return render_template("dashboard.html", error=str(error), source=demo_path.name), 422
+
+        predictions = np.asarray(model.predict(features))
+        if predictions.shape != (len(features),) or not np.isin(predictions, [0, 1]).all():
+            return render_template(
+                "dashboard.html", error="The model returned invalid predictions.", source=demo_path.name
+            ), 500
+        alerts = np.flatnonzero(predictions == 1) + 1
+        return render_template(
+            "dashboard.html",
+            source=demo_path.name,
+            feature_count=len(FEATURES),
+            total=len(features),
+            normal=len(features) - len(alerts),
+            attack=len(alerts),
+            alerts=alerts[:ALERT_DISPLAY_LIMIT].tolist(),
+        )
+
+    return app
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--demo", type=Path, default=PROJECT / "demo.csv")
+    parser.add_argument("--model", type=Path, default=PROJECT / "artifacts" / "random_forest.joblib")
+    parser.add_argument("--port", type=int, default=5052)
+    args = parser.parse_args()
+    if not args.model.is_file():
+        parser.exit(2, "Model file missing. Run prepare_data.py and train_evaluate.py first.\n")
+    model = joblib.load(args.model)
+    create_app(args.demo, model).run(host="127.0.0.1", port=args.port, debug=False)

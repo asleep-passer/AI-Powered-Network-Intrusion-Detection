@@ -1,0 +1,7 @@
+Training set | Stratified five-fold validation
+9,600 train  |  2,400 validate  |  100 trees  |  Seed 252
+
+Inputs   Mean F1   SD (pp)   False alarms   Missed attacks
+12       98.4165%    1.1675              0                7
+14       98.4214%    1.1695              1                6
+15       98.4165%    1.1675              0                7

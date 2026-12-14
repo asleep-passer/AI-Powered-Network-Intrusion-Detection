@@ -1,0 +1,48 @@
+{
+  "source_file": "Tuesday-WorkingHours.pcap_ISCX.csv",
+  "source_rows": 445909,
+  "source_class_counts": {
+    "BENIGN": 432074,
+    "FTP-Patator": 7938,
+    "SSH-Patator": 5897
+  },
+  "valid_rows_before_deduplication": 445628,
+  "invalid_rows_removed": 281,
+  "conflicting_rows_removed": 0,
+  "duplicate_rows_removed": 54293,
+  "clean_rows": 391335,
+  "clean_class_counts": {
+    "0": 383929,
+    "1": 7406
+  },
+  "project_class_counts": {
+    "0": 14717,
+    "1": 283
+  },
+  "train_class_counts": {
+    "0": 11774,
+    "1": 226
+  },
+  "test_class_counts": {
+    "0": 2943,
+    "1": 57
+  },
+  "demo_rows": 32,
+  "random_seed": 252,
+  "features": [
+    "Flow Duration",
+    "Total Fwd Packets",
+    "Total Backward Packets",
+    "Total Length of Fwd Packets",
+    "Total Length of Bwd Packets",
+    "Fwd Packet Length Max",
+    "Bwd Packet Length Max",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "SYN Flag Count",
+    "ACK Flag Count",
+    "Destination Port",
+    "Init_Win_bytes_forward"
+  ]
+}
