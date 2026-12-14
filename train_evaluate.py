@@ -33,6 +33,7 @@ def train_and_save(output):
     columns = list(FEATURES)
     train_features, train_labels = train[columns], train[LABEL]
     test_features, test_labels = test[columns], test[LABEL]
+    
     # Both models use the same test rows. The baseline always predicts the most common training class.
     baseline = DummyClassifier(strategy="most_frequent")
     forest = RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=-1)
@@ -41,7 +42,9 @@ def train_and_save(output):
         model.fit(train_features, train_labels)
         scores, matrix = evaluate(model, test_features, test_labels)
         results[key] = {"scores": scores, "confusion_matrix": matrix}
-    rows = pd.DataFrame({  # Keep both predictions beside the true label for the Excel matrix checks.
+    
+    # Keep both predictions beside the true label for the Excel matrix checks.
+    rows = pd.DataFrame({  
         "test_record": range(1, len(test) + 1),
         "csv_line": range(2, len(test) + 2),  # The header puts test record 1 on line 2.
         "actual": test_labels,
