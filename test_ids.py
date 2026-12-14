@@ -33,18 +33,21 @@ class DashboardTests(unittest.TestCase):
     def request_dashboard(self):
         return create_app(self.demo, FixedPredictions(self.expected_labels)).test_client().get("/")
 
+    # Valid file test
     def test_valid_file_has_one_prediction_per_record(self):
         self.example.to_csv(self.demo, index=False)
         response = self.request_dashboard()
         self.assertEqual(response.status_code, 200)
         self.assertIn('id="total-count">4<', response.get_data(as_text=True))
 
+    # Missing column test
     def test_missing_column_is_rejected(self):
         self.example.drop(columns=FEATURES[0]).to_csv(self.demo, index=False)
         response = self.request_dashboard()
         self.assertEqual(response.status_code, 422)
         self.assertIn("Missing columns: Flow Duration", response.get_data(as_text=True))
 
+    # Invalid value test
     def test_invalid_value_is_rejected(self):
         for invalid in (np.inf, -1, "bad", ""):
             with self.subTest(value=invalid):
@@ -55,6 +58,7 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 422)
                 self.assertIn("Invalid value in record 1, column Flow Duration", response.get_data(as_text=True))
 
+    # Real model output test
     def test_trained_model_returns_binary_predictions(self):
         model = joblib.load(PROJECT / "artifacts" / "random_forest.joblib")
         records = read_demo_file(PROJECT / "demo.csv")
@@ -93,6 +97,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertIn("Unexpected columns: Label", response.get_data(as_text=True))
 
+    # Dashboard counts and alert IDs test
     def test_known_counts_and_alert_records(self):
         self.example.to_csv(self.demo, index=False)
         response = self.request_dashboard()
