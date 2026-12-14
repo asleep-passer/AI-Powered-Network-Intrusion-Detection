@@ -13,12 +13,12 @@ def verify(source):
     forest = joblib.load(source / 'random_forest.joblib')
     train = pd.read_csv(source / 'train.csv', float_precision='round_trip')
     test = pd.read_csv(source / 'test.csv', float_precision='round_trip')
-    # 按模型训练时的列名和顺序取出 14 个特征，单独保留 Label 作为核对答案。
+    # Keep the model's 14 inputs in training order and set aside Label as the answer key.
     inputs = list(forest.feature_names_in_)
     if len(inputs) != 14 or list(test.columns) != inputs + ['Label']:
         raise ValueError('The test data and model must share all 14 input columns.')
 
-    # 用训练集重新确定多数类，再让基线和已保存的随机森林分别预测同一批测试记录。
+    # Rebuild the baseline from training labels and score both models on the same test rows.
     actual = test['Label']
     baseline = DummyClassifier(strategy='most_frequent').fit(train[inputs], train['Label'])
     predicted = pd.DataFrame({
@@ -28,7 +28,7 @@ def verify(source):
         'baseline_pred': baseline.predict(test[inputs]),
         'forest_pred': forest.predict(test[inputs]),
     })
-    # 先逐行对照 3,000 条预测。即使总分相同，两个文件中出错的记录也可能不同。
+    # Check all 3,000 rows first. Identical totals can hide errors on different records.
     pd.testing.assert_frame_equal(predicted, pd.read_csv(source / 'predictions.csv'))
     saved = json.loads((source / 'metrics.json').read_text(encoding='utf-8'))['models']
     lines = [
@@ -40,16 +40,16 @@ def verify(source):
     for key, name, title in [('majority_baseline', 'baseline', 'Majority baseline'),
                              ('random_forest', 'forest', 'Random forest')]:
         column = predicted[name + '_pred']
-        # 从复算结果筛出漏报，再核对两份清单中的记录编号、原始行号和预测值。
+        # Check each missed attack against the saved list, including its record ID and CSV line.
         misses = predicted[(actual == 1) & (column == 0)].reset_index(drop=True)
         pd.testing.assert_frame_equal(misses, pd.read_csv(source / (name + '_misses.csv')))
         matrix = confusion_matrix(actual, column, labels=[0, 1])
         if matrix.tolist() != saved[key]['confusion_matrix']:
             raise ValueError(f'Confusion matrix differs for {title}.')
-        # 按行读矩阵。第一行是判对的正常流量（TN）和误报（FP），第二行是漏报（FN）和检出的攻击（TP）。
+        # Read by row: correct normal (TN), false alarm (FP), missed attack (FN), detected attack (TP).
         tn, fp, fn, tp = (int(value) for value in matrix.ravel())
-        # 用四个计数重新算分，再同 metrics.json 核对。准确率看所有记录里有多少判对。
-        # 精确率看发出的告警里有多少是真的，召回率看实际攻击里抓到了多少。F1 取两者的调和平均。
+        # Recalculate scores from the four counts before checking metrics.json. Accuracy covers all rows.
+        # Precision asks how many alerts were correct, recall asks how many attacks were caught, and F1 is their harmonic mean.
         scores = {
             'accuracy': (tn + tp) / len(test),
             'precision': tp / (tp + fp) if tp + fp else None,
