@@ -1,12 +1,12 @@
-# SCC252 local intrusion detector
+# FlowLens | SCC252 local intrusion detector
 
-This project classifies prerecorded network flows with a 14-feature random forest. The dashboard reads one local CSV. It makes no live connections to the traffic sources, accepts no uploads and takes no action on traffic.
+FlowLens classifies prerecorded network flows with a 14-feature random forest. The Flask dashboard starts with a fixed demo and lets you import another CSV on this computer. It runs on the loopback interface with debugging off. It does not capture traffic, connect to traffic sources or block connections.
 
-The included data is enough to run the dashboard, retrain the model, verify the results and run the tests offline after installation. To use your own CSV files, see [Use different data](#use-different-data).
+After installation, the files in this project are enough to run the demo, retrain both models, verify the scores and run all 12 tests offline. The original raw dataset is optional.
 
 ## Install dependencies
 
-Extract the ZIP and open PowerShell in the folder containing `app.py` and `requirements.txt`. We tested on Windows with **64-bit Python 3.12.14** and the following versions pinned in [requirements.txt](requirements.txt).
+Open PowerShell in the folder containing `app.py` and `requirements.txt`. We tested on Windows with **64-bit Python 3.12.14** and the following versions pinned in [requirements.txt](requirements.txt).
 
 | Package | Tested version |
 | --- | --- |
@@ -28,9 +28,25 @@ $python = ".\.venv\Scripts\python.exe"
 
 Installation needs access to a package index or a local package cache. In each new PowerShell session, open the same folder and set `$python = ".\.venv\Scripts\python.exe"` again.
 
+## Run the dashboard
+
+After setup, double-click **Start Dashboard.cmd** on Windows or run the following command in PowerShell.
+
+```powershell
+& $python app.py
+```
+
+The launcher opens the browser automatically. For the command above, open [FlowLens](http://127.0.0.1:5052/) in a browser on the same computer. Keep the terminal open and press Ctrl+C to stop the server. To use a different port, run `& $python app.py --port 5053` and open [port 5053](http://127.0.0.1:5053/). Load only trusted model files.
+
+The bundled demo shows **32 flows, 17 predicted normal and 15 flagged as attacks**. Record 2 is a correct alert. Record 6 is the one missed attack. Use `demo_labels.csv` to check the answers separately.
+
+- **Overview** lists all flows in file order. **Normal traffic** and **Attack alerts** filter the results. Enter an exact **Record ID** within the selected filter. Lists show 50 rows per page.
+- Select a row to inspect its 14 features. Expand the details to see the original column names and values.
+- To try a larger file, select **Import CSV** and choose `artifacts/test.csv`. Expect 2,945 normal predictions and 55 alerts. Select **Demo file** to switch back. Refresh the page to clear the last import.
+
 ## Included dataset
 
-We prepared a small subset of the Tuesday traffic from [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). The ZIP excludes the large raw dataset. Keep the following files in their supplied locations. The scripts read them directly.
+We prepared a small subset of the Tuesday traffic from [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). The large raw file is excluded from the project. Keep the following files in their supplied locations. The scripts read them directly.
 
 | File | Records | Use |
 | --- | ---: | --- |
@@ -40,22 +56,6 @@ We prepared a small subset of the Tuesday traffic from [CIC-IDS2017](https://www
 | `demo_labels.csv` | 32 | Check the dashboard predictions by record number, starting at 1. |
 
 The training and test sets use `0` for normal traffic and `1` for attacks. The demo contains 16 records of each class, held out before the training and test split.
-
-## Run the dashboard
-
-```powershell
-& $python app.py
-```
-
-Open [the local dashboard](http://127.0.0.1:5052/). Press Ctrl+C to stop the server before running another command in the same terminal. Load only trusted model files.
-
-The server listens on `127.0.0.1` with debugging off. It accepts up to 100 records with exactly the named features and shows up to 20 alerts. The saved model predicts 17 normal records and 15 attacks. It flags record 2 correctly and misses record 6.
-
-For the error demonstration, stop the server, run this command and reload the page. Expect HTTP 422 with a message identifying the missing Flow Duration column.
-
-```powershell
-& $python app.py --demo fixtures/missing_column.csv
-```
 
 ## Train and evaluate
 
@@ -77,38 +77,47 @@ To see how tree 32 and the full forest classify demo record 2, run `& $python tr
 
 ## Use different data
 
-Create a folder named `custom` beside `app.py` for your own approved, prerecorded UTF-8 CSV files. Keep this folder out of the submission ZIP. Run the commands from the folder containing `app.py`. Stop the dashboard with Ctrl+C before restarting it.
+### Predict with the saved model
 
-### Predict new records with the saved model
+Use approved, prerecorded data. Open **CSV format** on the dashboard to download the template or copy the header from `demo.csv`. Both input modes require a comma-separated UTF-8 CSV with each of the 14 required feature names exactly once. Column order may vary. Use the same units as the training data.
 
-Use [demo.csv](demo.csv) as a template for `custom/demo.csv`. Keep exactly the same 14 column names, feature definitions and units. Include 1–100 data rows with finite numeric values. Keep labels and record IDs in a separate file. The first data row is record 1.
+| Input mode | Limits | Additional columns | Invalid rows |
+| --- | --- | --- | --- |
+| **Import CSV** or drag and drop a local `.csv` file | 1–500,000 records, up to 160 MiB | Ignored, including `Label` | Reject by default. **Skip invalid rows and retry** skips only invalid numeric rows and preserves original record IDs. |
+| Fixed startup file via `--demo` | 1–100 records | Rejected, including `Label` | Reject the file. |
 
-```powershell
-& $python app.py --demo custom/demo.csv
-```
+The browser sends imports to the local Flask process for prediction. The server does not save the file or update the model. Record IDs start at 1 after the header. Invalid file structure, missing or duplicate required headers, or no valid rows remaining cause rejection even in skip mode.
+
+**Check error handling.** Import `fixtures/missing_column.csv`. The server returns HTTP 422 and the message names `Flow Duration`. The previous results remain on screen. To check startup validation instead, stop the server and run `& $python app.py --demo fixtures/missing_column.csv`.
 
 ### Train and evaluate on your own data
 
-Choose one of the following input formats.
+Keep your data and generated files in a separate `custom` folder so the supplied results stay intact. Exclude this folder and any virtual environment from submissions.
 
-- **Already split data.** Save `custom/train.csv` and `custom/test.csv` using the header from [artifacts/train.csv](artifacts/train.csv). Each file needs the 14 numeric features followed by `Label`, with both 0 and 1 present. Remove invalid rows and duplicates before splitting. Keep related flows together where possible and reserve separate records for the demo.
-- **One raw CIC-IDS2017 CSV.** Save it as `custom/source.csv` with the 14 named features and a `Label` column. The preparation script keeps only `BENIGN`, `FTP-Patator` and `SSH-Patator`. It drops all other labels, including numeric labels.
+```powershell
+New-Item -ItemType Directory -Path custom -Force
+```
 
-The raw CSV needs at least 15,034 distinct rows after cleaning, with at least 20 normal and 20 attack records. Both classes must also survive the stratified split. For smaller datasets or different attack labels, map the labels to 0 and 1 and use the already split format.
+Choose one input format.
 
-Run this step **only for the raw CSV**. It creates or replaces the splits, demo, answer key and data summary in `custom/`.
+- **Prepared splits.** Save `custom/train.csv` and `custom/test.csv` with the header from `artifacts/train.csv`, including the final binary `Label` column. Include both classes in each split. Clean and deduplicate before splitting and keep related flows together where possible. Skip the preparation command below.
+- **Raw CIC-IDS2017 data.** Supply your own approved CSV as `custom/source.csv`. It must contain the 14 features and `Label`. The preparation script recognises only `BENIGN`, `FTP-Patator` and `SSH-Patator`. It drops other labels, including numeric labels. After cleaning, it needs at least 15,034 distinct rows, including at least 20 per class. This leaves room for the 32-row demo, the 15,000-row sample and at least one unused row per class. Both splits must contain both classes. For smaller datasets or different attack labels, prepare the two binary splits yourself.
+
+For the raw input option only, create the train, test and demo files.
 
 ```powershell
 & $python prepare_data.py custom/source.csv --output custom --demo custom/demo.csv
 ```
 
-Once both splits are ready, train and evaluate with the same command for either format. The script reads the splits from `custom/` and saves the new model, metrics and predictions there.
+To repeat the optional five-fold feature comparison with the matching raw file, run `& $python feature_check.py custom/source.csv --output custom` after preparation. This also needs `Fwd Header Length` and `Init_Win_bytes_backward`. The bundled splits contain only the 14 final inputs.
+
+Once both splits are ready, train and evaluate in the separate folder.
 
 ```powershell
 & $python train_evaluate.py --output custom
 ```
 
-Check `custom/metrics.json` and `custom/predictions.csv` for this run. The separate verification script and Excel workbook refer to the original `artifacts/` results. To try the new model on the dashboard, supply `custom/demo.csv` as described above or use the demo generated by the preparation step.
+Read `custom/metrics.json` and `custom/predictions.csv`. The verification script and workbook check the original results in `artifacts/`. For prepared splits, supply a separate unlabelled `custom/demo.csv` that follows the startup rules. For raw input, the preparation step already creates it. Start the dashboard with the new model.
 
 ```powershell
 & $python app.py --model custom/random_forest.joblib --demo custom/demo.csv
@@ -153,24 +162,31 @@ Two limits matter. Without session identifiers, related flows can fall on both s
 
 ## Run the tests
 
-Run the tests from the project folder after setup. They use Flask's test client, temporary CSVs and the bundled model and demo. The server can stay stopped.
+From the project folder, run the seven core tests in `test_ids.py` and the five import and record-list tests in `test_import.py`. The tests use Flask's test client, temporary files and the saved model. No running server is required.
 
 ```powershell
 & $python -m unittest -v
 ```
 
-Expect `Ran 7 tests` followed by `OK`. The recorded output is in `artifacts/test_results.txt`.
+Expect `Ran 12 tests` followed by `OK`. The recorded output is in [artifacts/test_results.txt](artifacts/test_results.txt).
 
 | Check | Expected | Observed | Status |
 | --- | --- | --- | --- |
 | Valid four-row input | HTTP 200 and total 4 | 200 and 4 | Pass |
 | Missing Flow Duration | HTTP 422 with column name | 422 with column name | Pass |
 | Invalid, missing or infinite duration | HTTP 422 with row and column | 422 with row and column | Pass |
-| Missing port or window, or added label | HTTP 422 for each file | 422 for all three | Pass |
+| Fixed demo with missing port or window, or added label | HTTP 422 for each file | 422 for all three | Pass |
 | Port and window bounds | Admit valid values including window -1, reject invalid values | 200 for valid, 422 for invalid | Pass |
 | Saved model and demo | 14 inputs, one binary prediction per row | 14 inputs, 32 binary outputs | Pass |
 | Known labels 0, 1, 0, 1 | 2 normal, 2 attacks, alerts 2 and 4 | Counts and alert numbers matched | Pass |
+| Mixed demo results | All three IDs, only ID 2 flagged | All IDs present and only ID 2 flagged | Pass |
+| Reordered import with answer column | Pass only the 14 ordered inputs to the model | All inputs and predictions matched | Pass |
+| Empty, malformed, duplicate or missing fields | Reject the file even in skip mode | HTTP 422 | Pass |
+| Invalid numeric values | Reject by default, preserve IDs when skipping | HTTP 422, then IDs 1 and 3. All-invalid input rejected | Pass |
+| Import access and type | Reject remote clients, missing local header and non-CSV MIME type | HTTP 403, 403 and 415 | Pass |
 
 ## Acknowledgement
 
 OpenAI Codex assisted with the 14-feature implementation, training, reproducibility checks, Excel evidence, documentation and the bilingual presentation materials.
+
+On 16 December 2026, OpenAI Codex assisted with the request to show both prediction classes, expand each record and import local CSV files. This affected `app.py`, the dashboard template and static files, the Windows launcher, `test_import.py` and this README. Checks included the automated suite, a browser walkthrough, and a row-by-row comparison of the 3,000 predictions with `artifacts/predictions.csv`.

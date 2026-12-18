@@ -40,7 +40,7 @@ def check(source, output):
         conflicts.append(f"{len(columns):<9}{name:<50}{int(mixed.sum()):>17,}")
     save_text(output / "conflicts.txt", conflicts)
 
-    # Match the first row kept during cleaning using only the 14 inputs. Never join on Label.
+    # Recover comparison fields from the first matching row, without joining on labels.
     train = pd.read_csv(output / "train.csv", float_precision="round_trip")
     keys = list(FEATURES)
     lookup = clean.drop_duplicates(subset=keys)[[*keys, HEADER, BACK]]
@@ -49,9 +49,8 @@ def check(source, output):
         raise ValueError("Could not match training records. Re-run prepare_data.py with this CSV.")
     y = train[LABEL]
     split = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+    # Reuse the same training folds so only the feature set changes.
     folds = list(split.split(train[keys], y))
-    # Split only the 12,000 training rows. Keep the 3,000 test rows for the final comparison.
-    # Stratification keeps attack rates similar. Seed 252 lets all three sets reuse the same folds.
     settings = f"{len(folds[0][0]):,} train  |  {len(folds[0][1]):,} validate  |  100 trees  |  Seed {SEED}"
     detailed = [
         f"Five-fold validation | {len(train):,} training rows",
@@ -64,24 +63,20 @@ def check(source, output):
         "Inputs   Mean F1   SD (pp)   False alarms   Missed attacks",
     ]
     records = []
-    # The 14 inputs add destination port and the initial forward TCP window to the 12 flow features.
-    # The 15-input alternative adds forward header length and both initial windows to the same 12.
     for columns in (FLOW_FEATURES, FEATURES, ALTERNATIVE):
         X = train[list(columns)]
         scores, false_alarms, misses = [], 0, 0
-        # Each round fits a new forest on 9,600 rows (a) and validates on 2,400 (b). Each row is held out once.
         for i, (a, b) in enumerate(folds, 1):
             forest = RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=-1)
             forest.fit(X.iloc[a], y.iloc[a])
             pred = forest.predict(X.iloc[b])
-            # Attacks are rare, so accuracy can hide missed attacks. Score F1 for the attack class (1).
             f1 = f1_score(y.iloc[b], pred, pos_label=1)
             tn, fp, fn, tp = confusion_matrix(y.iloc[b], pred, labels=[0, 1]).ravel()
             records.append((len(columns), i, tn, fp, fn, tp, f1))
+            # Report percentages but keep the original F1 values in folds.csv.
             scores.append(f1 * 100)
             false_alarms += fp
             misses += fn
-        # Average the five F1 scores and measure their spread. Sum false alarms and misses across folds.
         mean, spread = np.mean(scores), np.std(scores)
         fold_scores = "".join(f"{s:9.4f}%" for s in scores)
         detailed.append(f"{len(columns):<6}{fold_scores}{mean:10.4f}%{spread:10.4f}")

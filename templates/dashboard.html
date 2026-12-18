@@ -3,62 +3,137 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Network Intrusion Detection</title>
+  <meta name="theme-color" content="#e3e8f4">
+  <title>FlowLens · Network Intrusion Detection</title>
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
 </head>
 <body>
-  <main>
-    <header class="masthead">
-      <span class="app-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <div>
-        <h1>Network Intrusion Detection</h1>
-        <p class="source">Demo file <code>{{ source }}</code>{% if feature_count %} · Random forest · {{ feature_count }} features{% endif %}</p>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.8 5.5V11c0 5.8 5.2 9.5 8.2 11 3-1.5 8.2-5.2 8.2-11V5.5Z"/><path d="m8.6 11.9 2.3 2.3 4.6-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.2 4.4a2 2 0 0 1 3.6 0l8 14A1.8 1.8 0 0 1 20.1 21H3.9a1.8 1.8 0 0 1-1.7-2.6Z"/><path d="M12 9v4.3m0 3.6v.1"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15M12 15V3m-5 5 5-5 5 5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2.5h8l5 5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5ZM13.5 3v5h5M8 12h7.5M8 16h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+    <symbol id="i-time" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+    <symbol id="i-packets" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="i-tcp" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4m-7 4v-4h14v4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.4c-1 .7-1.6 1.1-1.6 2.6m0 2.9v.1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15M12 3v12m-5-5 5 5 5-5"/></symbol>
+  </svg>
+  {% macro icon(name) -%}<svg aria-hidden="true" class="icon"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
+  {% macro record(row) %}
+    <button type="button" class="record columns" data-record="{{ row[0] }}" {% if row[1] %}data-alert-record="{{ row[0] }}"{% endif %} aria-controls="inspector" aria-pressed="false">
+      <span class="number">#{{ '%04d'|format(row[0]) }}</span>
+      <span class="prediction {{ 'attack' if row[1] else 'normal' }}">{{ 'Attack' if row[1] else 'Normal' }}</span>
+      <span class="port">{{ row[14] }}</span><span class="packets">{{ row[3] + row[4] }}</span>
+      <span class="duration">{{ row[2] }} µs</span>{{ icon('next') }}
+    </button>
+  {% endmacro %}
+  <div class="workspace">
+    <aside class="rail">
+      <div class="brand"><img alt="" src="{{ url_for('static', filename='mark.svg') }}">FlowLens</div>
+      <nav aria-label="Filter by prediction">
+        <button data-filter="all" aria-pressed="true">{{ icon('grid') }}Overview</button>
+        <button data-filter="0" aria-pressed="false">{{ icon('shield') }}Normal<span class="wide"> traffic</span></button>
+        <button data-filter="1" aria-pressed="false">{{ icon('alert') }}Attack<span class="wide"> alerts</span></button>
+      </nav>
+      <section class="sources" aria-label="Data sources">
+        <h2>Data source</h2>
+        <button id="demo" aria-pressed="true">{{ icon('file') }}<span>Demo file</span></button>
+        <button id="imported" aria-pressed="false" hidden>{{ icon('file') }}<span></span></button>
+      </section>
+      <div class="rail-bottom">
+        <button id="help-open">{{ icon('help') }}CSV format</button>
+        <button id="model-open">{{ icon('tcp') }}Model details</button>
+        <p>{{ icon('lock') }}Local processing</p>
       </div>
-    </header>
-    {% if error %}
-      <section class="error group" role="alert">
-        <span class="status-icon warning-icon" aria-hidden="true"></span>
-        <div>
-          <h2>Could not process the demo file</h2>
-          <p>{{ error }}</p>
+    </aside>
+    <main>
+      <header class="topline">
+        <h1>Traffic overview</h1>
+        <input hidden type="file" accept=".csv,text/csv" id="csv-file">
+        <button id="upload" class="primary">{{ icon('upload') }}<span>Import CSV</span></button>
+      </header>
+      <div class="notice" id="notice" role="status" {% if not error %}hidden{% endif %}>
+        <span id="message">{{ error or '' }}</span>
+        <button id="skip" hidden>Skip invalid rows and retry</button>
+        <button class="round" id="dismiss" aria-label="Dismiss message">{{ icon('close') }}</button>
+      </div>
+      <section class="summary glass" aria-label="Prediction summary">
+        <div class="filename">{{ icon('file') }}<span id="source">{{ source }}</span></div>
+        <div class="total"><strong id="total-count">{{ total }}</strong><span>Total records</span></div>
+        <div class="counts">
+          <button class="normal" data-filter="0" aria-label="Show predicted normal flows">
+            {{ icon('shield') }}<span><span class="qualifier">Predicted </span>normal</span><strong id="normal-count">{{ normal }}</strong>
+          </button>
+          <button class="attack" data-filter="1" aria-label="Show predicted attacks">
+            {{ icon('alert') }}<span><span class="qualifier">Predicted </span>attack</span><strong id="attack-count">{{ attack }}</strong>
+          </button>
         </div>
       </section>
-    {% else %}
-      <dl class="counts" aria-label="Prediction summary">
-        <div class="metric total">
-          <dt><span class="status-icon records-icon" aria-hidden="true"></span>Total records</dt>
-          <dd id="total-count">{{ total }}</dd>
-        </div>
-        <div class="metric normal">
-          <dt><span class="status-icon check-icon" aria-hidden="true"></span>Predicted normal</dt>
-          <dd id="normal-count">{{ normal }}</dd>
-        </div>
-        <div class="metric attack">
-          <dt><span class="status-icon warning-icon" aria-hidden="true"></span>Predicted attack</dt>
-          <dd id="attack-count">{{ attack }}</dd>
-        </div>
-      </dl>
-      <section class="alerts group" aria-labelledby="alerts-title">
-        <header class="table-heading">
-          <h2 id="alerts-title">Predicted attack records</h2>
-          {% if attack > alerts|length %}
-            <p class="note">Showing {{ alerts|length }} of {{ attack }} alerts.</p>
-          {% endif %}
+      <div class="file-info" hidden id="file-info"></div>
+      <section class="records" aria-labelledby="list-title">
+        <header class="list-heading">
+          <h2 id="list-title">Flow records</h2>
+          <label class="search">{{ icon('search') }}<input id="search" type="search" placeholder="Record ID" aria-label="Find record ID" inputmode="numeric" maxlength="12" autocomplete="off"></label>
         </header>
-        {% if alerts %}
-          <table aria-labelledby="alerts-title">
-            <thead><tr><th scope="col">Record number</th><th scope="col">Prediction</th></tr></thead>
-            <tbody>
-              {% for row in alerts %}
-                <tr data-alert-record="{{ row }}"><td>{{ row }}</td><td><span class="prediction">Attack (1)</span></td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        {% else %}
-          <p class="empty-state">No records were flagged in this file.</p>
-        {% endif %}
+        <div class="sheet glass">
+          <div class="columns labels"><span>Record ID</span><span>Prediction</span><span>Port</span><span class="packets">Packets</span><span class="duration">Duration</span></div>
+          <div id="rows" aria-label="Flow records">
+            {% for row in rows %}{{ record(row) }}{% endfor %}
+          </div>
+          <div class="empty" hidden id="empty"><p>No matching records</p><button id="clear">Show all records</button></div>
+          <div class="paging">
+            <span id="range" aria-live="polite"></span>
+            <div>
+              <button id="previous" class="round" aria-label="Previous page">{{ icon('back') }}</button>
+              <label id="pager"><input id="page" type="text" inputmode="numeric" aria-label="Page number" maxlength="6" autocomplete="off"><span id="pages"></span></label>
+              <button id="next-page" class="round" aria-label="Next page">{{ icon('next') }}</button>
+            </div>
+          </div>
+        </div>
       </section>
-    {% endif %}
-  </main>
+    </main>
+    <aside class="inspector glass" id="inspector" aria-label="Selected record">
+      <header><h2>Record details</h2><button class="round" id="expand" aria-label="Expand all 14 features" title="Expand all 14 features">{{ icon('expand') }}</button></header>
+      <p class="empty" id="unselected" hidden>Select a record to see its features.</p>
+      <div id="overview">
+        <div class="detail-id"><strong></strong><span class="prediction"></span></div>
+        <div id="groups"></div>
+      </div>
+    </aside>
+  </div>
+  <template id="row-template">{{ record([0] * (features|length + 2)) }}</template>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <header><h2 id="modal-title"></h2><button class="round" id="close" aria-label="Close">{{ icon('close') }}</button></header>
+    <section id="view-record" hidden>
+      <div class="detail-id"><strong></strong><span class="prediction"></span></div>
+      <p>All {{ features|length }} model inputs in CSV order</p>
+      <dl id="exact"></dl>
+    </section>
+    <section id="view-help" hidden>
+      <p>Choose a prerecorded UTF-8 CSV file, or drop it on this page. Each row represents one flow. Include these {{ features|length }} columns in any order.</p>
+      <ol>{% for name in features %}<li>{{ name }}</li>{% endfor %}</ol>
+      <p>Extra columns, including Label, are ignored. Use finite, non-negative numbers. Port and initial window must be integers up to 65,535. A window of −1 means unavailable.</p>
+      <p>Limit per file &nbsp; {{ max_mib }} MiB · {{ '{:,}'.format(max_rows) }} records</p>
+      <button class="primary" id="download-template">{{ icon('download') }}Download CSV template</button>
+    </section>
+    <section id="view-model" hidden>
+      <p>FlowLens uses a random forest trained on the Tuesday flows from CIC-IDS2017. The model uses 100 decision trees and {{ features|length }} input features.</p>
+      <p><b>Normal (0)</b> means the model did not flag the flow. <b>Attack (1)</b> means the flow triggered an alert. These are predictions. The model does not use the answer column.</p>
+      <p>Record IDs start at 1 after the CSV header. Duration is measured in microseconds. Packets is the sum of both directions.</p>
+      <p>All data stays on this computer. Importing a CSV leaves the demo and trained model unchanged.</p>
+    </section>
+  </dialog>
+  <div id="drop" hidden>{{ icon('upload') }}Drop a CSV to analyze it locally</div>
+  <script type="application/json" id="initial">{{ {'source':source, 'rows':rows, 'features':features, 'limit':max_mib, 'error':error}|tojson }}</script>
 </body>
 </html>

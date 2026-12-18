@@ -13,12 +13,10 @@ def verify(source):
     forest = joblib.load(source / 'random_forest.joblib')
     train = pd.read_csv(source / 'train.csv', float_precision='round_trip')
     test = pd.read_csv(source / 'test.csv', float_precision='round_trip')
-    # Keep the model's 14 inputs in training order and set aside Label as the answer key.
     inputs = list(forest.feature_names_in_)
     if len(inputs) != 14 or list(test.columns) != inputs + ['Label']:
         raise ValueError('The test data and model must share all 14 input columns.')
 
-    # Rebuild the baseline from training labels and score both models on the same test rows.
     actual = test['Label']
     baseline = DummyClassifier(strategy='most_frequent').fit(train[inputs], train['Label'])
     predicted = pd.DataFrame({
@@ -28,7 +26,7 @@ def verify(source):
         'baseline_pred': baseline.predict(test[inputs]),
         'forest_pred': forest.predict(test[inputs]),
     })
-    # Check all 3,000 rows first. Identical totals can hide errors on different records.
+    # Equal totals can hide different errors, so compare predictions row by row.
     pd.testing.assert_frame_equal(predicted, pd.read_csv(source / 'predictions.csv'))
     saved = json.loads((source / 'metrics.json').read_text(encoding='utf-8'))['models']
     lines = [
@@ -40,16 +38,13 @@ def verify(source):
     for key, name, title in [('majority_baseline', 'baseline', 'Majority baseline'),
                              ('random_forest', 'forest', 'Random forest')]:
         column = predicted[name + '_pred']
-        # Check each missed attack against the saved list, including its record ID and CSV line.
         misses = predicted[(actual == 1) & (column == 0)].reset_index(drop=True)
         pd.testing.assert_frame_equal(misses, pd.read_csv(source / (name + '_misses.csv')))
         matrix = confusion_matrix(actual, column, labels=[0, 1])
         if matrix.tolist() != saved[key]['confusion_matrix']:
             raise ValueError(f'Confusion matrix differs for {title}.')
-        # Read by row: correct normal (TN), false alarm (FP), missed attack (FN), detected attack (TP).
         tn, fp, fn, tp = (int(value) for value in matrix.ravel())
-        # Recalculate scores from the four counts before checking metrics.json. Accuracy covers all rows.
-        # Precision asks how many alerts were correct, recall asks how many attacks were caught, and F1 is their harmonic mean.
+        # Derive the scores independently from the confusion matrix.
         scores = {
             'accuracy': (tn + tp) / len(test),
             'precision': tp / (tp + fp) if tp + fp else None,

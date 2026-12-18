@@ -15,14 +15,13 @@ def main():
     forest = joblib.load(ROOT / "artifacts" / "random_forest.joblib")
     if tuple(forest.feature_names_in_) != FEATURES:
         raise ValueError("Rebuild the saved forest with train_evaluate.py.")
-    record, tree_number = 2, 32  # Both numbers start at 1.
+    record, tree_number = 2, 32  # The demo and tree numbers start at 1.
     frame = read_demo_file(ROOT / "demo.csv").iloc[[record - 1]]
     row = frame.to_numpy()
     tree = forest.estimators_[tree_number - 1]
     nodes = tree.tree_
     path = tree.decision_path(row).indices
     lines = [f"demo.csv    Record {record}    Tree {tree_number}"]
-    # The next node in the path tells us which branch the record took.
     for node, child in zip(path, path[1:]):
         feature = nodes.feature[node]
         value = row[0, feature]
@@ -32,7 +31,7 @@ def main():
         lines.append(f"  {value:g} {op} {nodes.threshold[node]:g}   {side} to {child}")
     probabilities = tree.predict_proba(row)[0]
     lines.append(f"Leaf {path[-1]}   P(normal)={probabilities[0]:.2f}   P(attack)={probabilities[1]:.2f}")
-    # The forest averages class probabilities. The vote counts below are for display only.
+    # Check the forest output by averaging the individual class probabilities.
     votes = np.array([t.predict_proba(row)[0] for t in forest.estimators_])
     means = votes.mean(axis=0)
     scores = forest.predict_proba(frame)[0]

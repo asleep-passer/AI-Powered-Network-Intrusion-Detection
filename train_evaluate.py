@@ -14,14 +14,14 @@ from schema import FEATURES, LABEL, SEED
 
 
 def evaluate(model, features, labels):
-    predictions = model.predict(features)  # Use true labels only for scoring.
-    has_alerts = bool((predictions == 1).any())  # With no alerts, precision is undefined (JSON null).
+    predictions = model.predict(features)
+    has_alerts = bool((predictions == 1).any())  # No predicted attacks means undefined precision (JSON null).
     return {
         "accuracy": accuracy_score(labels, predictions),
         "precision": precision_score(labels, predictions, pos_label=1, zero_division=0) if has_alerts else None,
         "recall": recall_score(labels, predictions, pos_label=1),
         "f1": f1_score(labels, predictions, pos_label=1),
-    }, confusion_matrix(labels, predictions, labels=[0, 1]).tolist()  # Rows are actual classes, columns are predictions.
+    }, confusion_matrix(labels, predictions, labels=[0, 1]).tolist()
 
 
 def train_and_save(output):
@@ -33,8 +33,6 @@ def train_and_save(output):
     columns = list(FEATURES)
     train_features, train_labels = train[columns], train[LABEL]
     test_features, test_labels = test[columns], test[LABEL]
-    
-    # Both models use the same test rows. The baseline always predicts the most common training class.
     baseline = DummyClassifier(strategy="most_frequent")
     forest = RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=-1)
     results = {}
@@ -42,18 +40,17 @@ def train_and_save(output):
         model.fit(train_features, train_labels)
         scores, matrix = evaluate(model, test_features, test_labels)
         results[key] = {"scores": scores, "confusion_matrix": matrix}
-    
-    # Keep both predictions beside the true label for the Excel matrix checks.
-    rows = pd.DataFrame({  
+    # Keep both predictions aligned for the Excel confusion matrices.
+    rows = pd.DataFrame({
         "test_record": range(1, len(test) + 1),
-        "csv_line": range(2, len(test) + 2),  # The header puts test record 1 on line 2.
+        "csv_line": range(2, len(test) + 2),  # CSV line 1 contains the header.
         "actual": test_labels,
         "baseline_pred": baseline.predict(test_features),
         "forest_pred": forest.predict(test_features),
     })
     rows.to_csv(output / "predictions.csv", index=False)
     for name in ("baseline", "forest"):
-        missed = rows["actual"].eq(1) & rows[name + "_pred"].eq(0)  # An attack (1) predicted as normal (0).
+        missed = rows["actual"].eq(1) & rows[name + "_pred"].eq(0)
         rows.loc[missed].to_csv(output / f"{name}_misses.csv", index=False)
     report = {
         "feature_count": len(columns),
