@@ -49,7 +49,6 @@ def load_valid(source, extra=()):
 def prepare(source, output, demo_path):
     clean, raw_labels = load_valid(source)
 
-    # Keep contradictory feature duplicates out of both train and test.
     # Mark every row in a group when the same inputs have both binary labels.
     conflicting = clean.groupby(list(FEATURES), sort=False)[LABEL].transform("nunique").gt(1)
     consistent = clean.loc[~conflicting]

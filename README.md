@@ -2,20 +2,54 @@
 
 This project classifies prerecorded network flows with a 14-feature random forest. The dashboard reads one local CSV. It makes no live connections to the traffic sources, accepts no uploads and takes no action on traffic.
 
-## Start the dashboard
+The included data is enough to run the dashboard, retrain the model, verify the results and run the tests offline after installation. To use your own CSV files, see [Use different data](#use-different-data).
 
-Run these PowerShell commands in the directory containing `app.py`. The tested environment used 64-bit Python 3.12.14. The six package versions in `requirements.txt` match the test run.
+## Install dependencies
+
+Extract the ZIP and open PowerShell in the folder containing `app.py` and `requirements.txt`. We tested on Windows with **64-bit Python 3.12.14** and the following versions pinned in [requirements.txt](requirements.txt).
+
+| Package | Tested version |
+| --- | --- |
+| Flask | 3.1.2 |
+| joblib | 1.5.2 |
+| numpy | 2.2.6 |
+| pandas | 2.3.3 |
+| scikit-learn | 1.7.2 |
+| scipy | 1.18.1 |
+
+Create a local environment with Python 3.12. If `python --version` reports Python 3.12, you can use `python -m venv .venv` instead of the first command.
 
 ```powershell
 py -3.12 -m venv .venv
 $python = ".\.venv\Scripts\python.exe"
 & $python -m pip install -r requirements.txt
+& $python -m pip check
+```
+
+Installation needs access to a package index or a local package cache. In each new PowerShell session, open the same folder and set `$python = ".\.venv\Scripts\python.exe"` again.
+
+## Included dataset
+
+We prepared a small subset of the Tuesday traffic from [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). The ZIP excludes the large raw dataset. Keep the following files in their supplied locations. The scripts read them directly.
+
+| File | Records | Use |
+| --- | ---: | --- |
+| `artifacts/train.csv` | 12,000 | Fit both models using 14 features and the binary `Label` column. |
+| `artifacts/test.csv` | 3,000 | Evaluate both models on the same held-out records. |
+| `demo.csv` | 32 | Run the dashboard on 14 features per record, with labels removed. |
+| `demo_labels.csv` | 32 | Check the dashboard predictions by record number, starting at 1. |
+
+The training and test sets use `0` for normal traffic and `1` for attacks. The demo contains 16 records of each class, held out before the training and test split.
+
+## Run the dashboard
+
+```powershell
 & $python app.py
 ```
 
-Open [the local dashboard](http://127.0.0.1:5052/). Use Ctrl+C to stop the server. Installation needs PyPI access or a local package cache. After installation, the bundled model and demo run offline. Load only trusted model files. In a new shell, set `$python` again before using the commands below.
+Open [the local dashboard](http://127.0.0.1:5052/). Press Ctrl+C to stop the server before running another command in the same terminal. Load only trusted model files.
 
-The server listens on `127.0.0.1` with debugging off. It accepts up to 100 records with exactly the named features and shows up to 20 alerts. `demo.csv` has no label column. Check the one-based record numbers against `demo_labels.csv` separately. The saved model predicts 17 normal records and 15 attacks. It flags record 2 correctly and misses record 6. The demo contains 16 records per class and is separate from the test set.
+The server listens on `127.0.0.1` with debugging off. It accepts up to 100 records with exactly the named features and shows up to 20 alerts. The saved model predicts 17 normal records and 15 attacks. It flags record 2 correctly and misses record 6.
 
 For the error demonstration, stop the server, run this command and reload the page. Expect HTTP 422 with a message identifying the missing Flow Duration column.
 
@@ -23,20 +57,66 @@ For the error demonstration, stop the server, run this command and reload the pa
 & $python app.py --demo fixtures/missing_column.csv
 ```
 
-## Rebuild the model and reproduce the evidence
+## Train and evaluate
 
-Use `Tuesday-WorkingHours.pcap_ISCX.csv` from the SCC252 Moodle attachments, part of [CIC-IDS2017](https://www.unb.ca/cic/datasets/ids-2017.html). The raw file stays outside the ZIP. The commands look one or two directories above the project. Set `$source` to the full CSV path if stored elsewhere. Rebuilding replaces the generated demo and result files.
+To train on the included `artifacts/train.csv` and evaluate on `artifacts/test.csv`, run the following command. It replaces the saved forest, scores, predictions and missed-attack lists in `artifacts/`. Restart the dashboard to load the new model.
 
 ```powershell
-$source = "..\Tuesday-WorkingHours.pcap_ISCX.csv"
-if (!(Test-Path -LiteralPath $source)) { $source = "..\..\Tuesday-WorkingHours.pcap_ISCX.csv" }
-& $python prepare_data.py $source
-& $python feature_check.py $source
 & $python train_evaluate.py
-& $python trace_demo.py
-& $python evidence/verify_evaluation.py
-& $python -m unittest -v
 ```
+
+### Verify saved results
+
+You can run this check immediately after setup or after training. It loads the saved forest, rebuilds the majority baseline and checks all 3,000 predictions, both lists of misses, both confusion matrices and the scores in `artifacts/metrics.json`. A successful run prints the comparison and the forest's confusion matrix.
+
+```powershell
+& $python evidence/verify_evaluation.py
+```
+
+To see how tree 32 and the full forest classify demo record 2, run `& $python trace_demo.py`. It prints the decision path and writes `artifacts/demo_trace.txt`.
+
+## Use different data
+
+Create a folder named `custom` beside `app.py` for your own approved, prerecorded UTF-8 CSV files. Keep this folder out of the submission ZIP. Run the commands from the folder containing `app.py`. Stop the dashboard with Ctrl+C before restarting it.
+
+### Predict new records with the saved model
+
+Use [demo.csv](demo.csv) as a template for `custom/demo.csv`. Keep exactly the same 14 column names, feature definitions and units. Include 1–100 data rows with finite numeric values. Keep labels and record IDs in a separate file. The first data row is record 1.
+
+```powershell
+& $python app.py --demo custom/demo.csv
+```
+
+### Train and evaluate on your own data
+
+Choose one of the following input formats.
+
+- **Already split data.** Save `custom/train.csv` and `custom/test.csv` using the header from [artifacts/train.csv](artifacts/train.csv). Each file needs the 14 numeric features followed by `Label`, with both 0 and 1 present. Remove invalid rows and duplicates before splitting. Keep related flows together where possible and reserve separate records for the demo.
+- **One raw CIC-IDS2017 CSV.** Save it as `custom/source.csv` with the 14 named features and a `Label` column. The preparation script keeps only `BENIGN`, `FTP-Patator` and `SSH-Patator`. It drops all other labels, including numeric labels.
+
+The raw CSV needs at least 15,034 distinct rows after cleaning, with at least 20 normal and 20 attack records. Both classes must also survive the stratified split. For smaller datasets or different attack labels, map the labels to 0 and 1 and use the already split format.
+
+Run this step **only for the raw CSV**. It creates or replaces the splits, demo, answer key and data summary in `custom/`.
+
+```powershell
+& $python prepare_data.py custom/source.csv --output custom --demo custom/demo.csv
+```
+
+Once both splits are ready, train and evaluate with the same command for either format. The script reads the splits from `custom/` and saves the new model, metrics and predictions there.
+
+```powershell
+& $python train_evaluate.py --output custom
+```
+
+Check `custom/metrics.json` and `custom/predictions.csv` for this run. The separate verification script and Excel workbook refer to the original `artifacts/` results. To try the new model on the dashboard, supply `custom/demo.csv` as described above or use the demo generated by the preparation step.
+
+```powershell
+& $python app.py --model custom/random_forest.joblib --demo custom/demo.csv
+```
+
+## How we prepared the data and selected features
+
+We used `prepare_data.py` and `feature_check.py` with the original dataset during development. The following sections describe those experiments. The prepared files and recorded results are included in `artifacts/`.
 
 ### Data preparation
 
@@ -54,9 +134,9 @@ if (!(Test-Path -LiteralPath $source)) { $source = "..\..\Tuesday-WorkingHours.p
 | 14 | 98.4214% | 1 | 6 |
 | 15 | 98.4165% | 0 | 7 |
 
-The 14-feature model caught one more attack at the cost of one false alarm. The mean F1 difference was only 0.0049 percentage points. See `artifacts/folds.csv`, `fivefold.txt` and `fivefold-summary.txt`. The separate `conflicts.txt` describes input consistency across the full valid source.
+The 14-feature model caught one more attack at the cost of one false alarm. The mean F1 difference was only 0.0049 percentage points. See `artifacts/folds.csv`, `artifacts/fivefold.txt` and `artifacts/fivefold-summary.txt`. The file `artifacts/conflicts.txt` describes input consistency across the full valid source.
 
-### Final evaluation
+## Expected evaluation results
 
 `train_evaluate.py` fits the majority baseline and the 100-tree forest on all training rows. It compares both against the same 3,000 held-out rows, with attack as the positive class.
 
@@ -67,13 +147,19 @@ The 14-feature model caught one more attack at the cost of one false alarm. The 
 
 The baseline always predicts normal, so it raises no alerts and precision has a zero denominator. The forest missed attacks 812 and 1,880 and raised no false alarms. A missed attack receives no alert. A false alarm sends a normal record for unnecessary review.
 
-The `artifacts` directory contains the fitted `random_forest.joblib` and automatic scores in `metrics.json`. Confusion matrix rows are actual classes and columns are predictions, both ordered 0 then 1. `predictions.csv` gives every test record. `baseline_misses.csv` and `forest_misses.csv` list false negatives. Record 1 is CSV line 2. Run `evidence/verify_evaluation.py` to replay the saved model and check each prediction, both lists of misses and all scores. The Comparison sheet in `evidence/Model-evaluation-matrices-EN.xlsx` uses COUNTIFS formulas to check the two confusion matrices. The workbook records this run. See `evidence/replay.log` for the comparison of dashboard alerts with the demo answer key. `trace_demo.py` records tree 32's decision path and the forest's mean class probabilities for demo record 2 in `artifacts/demo_trace.txt`.
+The `artifacts` directory contains the fitted `random_forest.joblib` and scores in `metrics.json`. Confusion matrix rows are actual classes and columns are predictions, both ordered 0 then 1. `predictions.csv` gives every test record. `baseline_misses.csv` and `forest_misses.csv` list false negatives. Record 1 is CSV line 2. The Comparison sheet in `evidence/Model-evaluation-matrices-EN.xlsx` uses COUNTIFS formulas to check both confusion matrices for the submitted run.
 
 Two limits matter. Without session identifiers, related flows can fall on both sides of a random split and inflate scores. Tuesday's two attack types also provide limited evidence for other attack types or network conditions.
 
-## Automated checks
+## Run the tests
 
-Run `& $python -m unittest -v`. The recorded output is in `artifacts/test_results.txt`.
+Run the tests from the project folder after setup. They use Flask's test client, temporary CSVs and the bundled model and demo. The server can stay stopped.
+
+```powershell
+& $python -m unittest -v
+```
+
+Expect `Ran 7 tests` followed by `OK`. The recorded output is in `artifacts/test_results.txt`.
 
 | Check | Expected | Observed | Status |
 | --- | --- | --- | --- |
@@ -84,5 +170,7 @@ Run `& $python -m unittest -v`. The recorded output is in `artifacts/test_result
 | Port and window bounds | Admit valid values including window -1, reject invalid values | 200 for valid, 422 for invalid | Pass |
 | Saved model and demo | 14 inputs, one binary prediction per row | 14 inputs, 32 binary outputs | Pass |
 | Known labels 0, 1, 0, 1 | 2 normal, 2 attacks, alerts 2 and 4 | Counts and alert numbers matched | Pass |
+
+## Acknowledgement
 
 OpenAI Codex assisted with the 14-feature implementation, training, reproducibility checks, Excel evidence, documentation and the bilingual presentation materials.

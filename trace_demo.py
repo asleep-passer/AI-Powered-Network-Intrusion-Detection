@@ -22,6 +22,7 @@ def main():
     nodes = tree.tree_
     path = tree.decision_path(row).indices
     lines = [f"demo.csv    Record {record}    Tree {tree_number}"]
+    # The next node in the path tells us which branch the record took.
     for node, child in zip(path, path[1:]):
         feature = nodes.feature[node]
         value = row[0, feature]
@@ -31,6 +32,7 @@ def main():
         lines.append(f"  {value:g} {op} {nodes.threshold[node]:g}   {side} to {child}")
     probabilities = tree.predict_proba(row)[0]
     lines.append(f"Leaf {path[-1]}   P(normal)={probabilities[0]:.2f}   P(attack)={probabilities[1]:.2f}")
+    # The forest averages class probabilities. The vote counts below are for display only.
     votes = np.array([t.predict_proba(row)[0] for t in forest.estimators_])
     means = votes.mean(axis=0)
     scores = forest.predict_proba(frame)[0]

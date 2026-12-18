@@ -11,17 +11,13 @@ from flask import Flask, render_template
 
 from schema import FEATURES, invalid_cells
 
-# Project root directory, used to locate the default demo data and model files.
 PROJECT = Path(__file__).resolve().parent
-# Maximum number of records allowed in the demo CSV, to avoid loading an oversized file at once.
 DEMO_ROW_LIMIT = 100
-# Maximum number of attack alerts displayed on the dashboard.
 ALERT_DISPLAY_LIMIT = 20
 
 
 class DemoInputError(ValueError):
     """A local demo file could not be used."""
-    # Custom exception raised when a local demo data file cannot be read correctly.
 
 
 def read_demo_file(path):
@@ -34,7 +30,6 @@ def read_demo_file(path):
             header = [name.strip() for name in next(reader, [])]
             if not header:
                 raise DemoInputError("The demo CSV is empty.")
-            # Duplicate column names in the header are not allowed.
             if len(set(header)) != len(header):
                 raise DemoInputError("The demo CSV has duplicate column names.")
             # Verify that the CSV columns exactly match the features required by the model
@@ -47,10 +42,8 @@ def read_demo_file(path):
                 raise DemoInputError("Unexpected columns: " + ", ".join(sorted(extra)))
 
             for record_number, row in enumerate(reader, start=1):
-                # The number of records must not exceed the limit.
                 if record_number > DEMO_ROW_LIMIT:
                     raise DemoInputError(f"Use a demo file with at most {DEMO_ROW_LIMIT} records.")
-                # Each row must have the same number of fields as the header.
                 if len(row) != len(header):
                     raise DemoInputError(f"Record {record_number} has the wrong number of values.")
                 rows.append(row)
@@ -104,15 +97,12 @@ def create_app(demo_path, model):
 
 
 if __name__ == "__main__":
-    # Define command-line arguments: demo data path, model path, and server port.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", type=Path, default=PROJECT / "demo.csv")
     parser.add_argument("--model", type=Path, default=PROJECT / "artifacts" / "random_forest.joblib")
     parser.add_argument("--port", type=int, default=5052)
     args = parser.parse_args()
-    # Exit with an error if the model file does not exist.
     if not args.model.is_file():
         parser.exit(2, "Model file missing. Run prepare_data.py and train_evaluate.py first.\n")
     model = joblib.load(args.model)
-    # Start the service locally read-only with debug mode disabled.
     create_app(args.demo, model).run(host="127.0.0.1", port=args.port, debug=False)
