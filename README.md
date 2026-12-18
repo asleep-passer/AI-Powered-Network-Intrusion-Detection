@@ -17,26 +17,40 @@ Open PowerShell in the folder containing `app.py` and `requirements.txt`. We tes
 | scikit-learn | 1.7.2 |
 | scipy | 1.18.1 |
 
-Create a local environment with Python 3.12. If `python --version` reports Python 3.12, you can use `python -m venv .venv` instead of the first command.
+**Step 1. Create the virtual environment once.**
+
+Use 64-bit Python 3.12 (tested) or 3.13. If `python --version` shows another version or the command is unavailable, [install Python 3.12](https://www.python.org/downloads/release/python-31210/) and reopen PowerShell.
 
 ```powershell
-py -3.12 -m venv .venv
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pip install -r requirements.txt
-& $python -m pip check
+python -m venv .venv
 ```
 
-Installation needs access to a package index or a local package cache. In each new PowerShell session, open the same folder and set `$python = ".\.venv\Scripts\python.exe"` again.
+**Step 2. Activate the virtual environment.**
+
+Run this command in the project folder each time you open a new PowerShell session.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**Step 3. Install and check the packages.**
+
+Install the dependencies once using a package index or a local package cache.
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pip check
+```
 
 ## Run the dashboard
 
 After setup, double-click **Start Dashboard.cmd** on Windows or run the following command in PowerShell.
 
 ```powershell
-& $python app.py
+python app.py
 ```
 
-The launcher opens the browser automatically. For the command above, open [FlowLens](http://127.0.0.1:5052/) in a browser on the same computer. Keep the terminal open and press Ctrl+C to stop the server. To use a different port, run `& $python app.py --port 5053` and open [port 5053](http://127.0.0.1:5053/). Load only trusted model files.
+The launcher opens the browser automatically. For the command above, open [FlowLens](http://127.0.0.1:5052/) in a browser on the same computer. Keep the terminal open and press Ctrl+C to stop the server. To use a different port, run `python app.py --port 5053` and open [port 5053](http://127.0.0.1:5053/). Load only trusted model files.
 
 The bundled demo shows **32 flows, 17 predicted normal and 15 flagged as attacks**. Record 2 is a correct alert. Record 6 is the one missed attack. Use `demo_labels.csv` to check the answers separately.
 
@@ -62,7 +76,7 @@ The training and test sets use `0` for normal traffic and `1` for attacks. The d
 To train on the included `artifacts/train.csv` and evaluate on `artifacts/test.csv`, run the following command. It replaces the saved forest, scores, predictions and missed-attack lists in `artifacts/`. Restart the dashboard to load the new model.
 
 ```powershell
-& $python train_evaluate.py
+python train_evaluate.py
 ```
 
 ### Verify saved results
@@ -70,10 +84,10 @@ To train on the included `artifacts/train.csv` and evaluate on `artifacts/test.c
 You can run this check immediately after setup or after training. It loads the saved forest, rebuilds the majority baseline and checks all 3,000 predictions, both lists of misses, both confusion matrices and the scores in `artifacts/metrics.json`. A successful run prints the comparison and the forest's confusion matrix.
 
 ```powershell
-& $python evidence/verify_evaluation.py
+python evidence/verify_evaluation.py
 ```
 
-To see how tree 32 and the full forest classify demo record 2, run `& $python trace_demo.py`. It prints the decision path and writes `artifacts/demo_trace.txt`.
+To see how tree 32 and the full forest classify demo record 2, run `python trace_demo.py`. It prints the decision path and writes `artifacts/demo_trace.txt`.
 
 ## Use different data
 
@@ -88,7 +102,7 @@ Use approved, prerecorded data. Open **CSV format** on the dashboard to download
 
 The browser sends imports to the local Flask process for prediction. The server does not save the file or update the model. Record IDs start at 1 after the header. Invalid file structure, missing or duplicate required headers, or no valid rows remaining cause rejection even in skip mode.
 
-**Check error handling.** Import `fixtures/missing_column.csv`. The server returns HTTP 422 and the message names `Flow Duration`. The previous results remain on screen. To check startup validation instead, stop the server and run `& $python app.py --demo fixtures/missing_column.csv`.
+**Check error handling.** Import `fixtures/missing_column.csv`. The server returns HTTP 422 and the message names `Flow Duration`. The previous results remain on screen. To check startup validation instead, stop the server and run `python app.py --demo fixtures/missing_column.csv`.
 
 ### Train and evaluate on your own data
 
@@ -106,21 +120,21 @@ Choose one input format.
 For the raw input option only, create the train, test and demo files.
 
 ```powershell
-& $python prepare_data.py custom/source.csv --output custom --demo custom/demo.csv
+python prepare_data.py custom/source.csv --output custom --demo custom/demo.csv
 ```
 
-To repeat the optional five-fold feature comparison with the matching raw file, run `& $python feature_check.py custom/source.csv --output custom` after preparation. This also needs `Fwd Header Length` and `Init_Win_bytes_backward`. The bundled splits contain only the 14 final inputs.
+To repeat the optional five-fold feature comparison with the matching raw file, run `python feature_check.py custom/source.csv --output custom` after preparation. This also needs `Fwd Header Length` and `Init_Win_bytes_backward`. The bundled splits contain only the 14 final inputs.
 
 Once both splits are ready, train and evaluate in the separate folder.
 
 ```powershell
-& $python train_evaluate.py --output custom
+python train_evaluate.py --output custom
 ```
 
 Read `custom/metrics.json` and `custom/predictions.csv`. The verification script and workbook check the original results in `artifacts/`. For prepared splits, supply a separate unlabelled `custom/demo.csv` that follows the startup rules. For raw input, the preparation step already creates it. Start the dashboard with the new model.
 
 ```powershell
-& $python app.py --model custom/random_forest.joblib --demo custom/demo.csv
+python app.py --model custom/random_forest.joblib --demo custom/demo.csv
 ```
 
 ## How we prepared the data and selected features
@@ -165,7 +179,7 @@ Two limits matter. Without session identifiers, related flows can fall on both s
 From the project folder, run the seven core tests in `test_ids.py` and the five import and record-list tests in `test_import.py`. The tests use Flask's test client, temporary files and the saved model. No running server is required.
 
 ```powershell
-& $python -m unittest -v
+python -m unittest -v
 ```
 
 Expect `Ran 12 tests` followed by `OK`. The recorded output is in [artifacts/test_results.txt](artifacts/test_results.txt).
